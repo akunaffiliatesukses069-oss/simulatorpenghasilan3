@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Penghasilan" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Simulator Penghasilan &amp; Penarikan Afiliasi</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      background-color: #ffffff;
+      color: #161823;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      font-size: inherit;
+      border: none;
+      background: none;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    svg {
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    :root {
+      --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+      --dur-fast: 160ms;
+      --dur-med: 280ms;
+      --dur-slow: 420ms;
+    }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      width: 100%;
+      background-color: #ffffff;
+    }
+
+    .preview-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #ffffff;
+      width: 100%;
+    }
+
+    .phone-frame {
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      background-color: #f5f5f5;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    @media (min-width: 900px) {
+      body { background-color: #0f172a; }
+      .workspace { background-color: #0f172a; }
+      .preview-stage {
+        padding: 28px 16px;
+        background: radial-gradient(ellipse at top, #1e293b 0%, #0f172a 100%);
+      }
+      .phone-frame {
+        width: 393px;
+        height: 852px;
+        border-radius: 44px;
+        box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.75);
+      }
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      width: 100%;
+      height: 100%;
+      padding-top: env(safe-area-inset-top, 0px);
+      opacity: 0;
+      transform: translate3d(28px, 0, 0);
+      visibility: hidden;
+      pointer-events: none;
+      will-change: transform, opacity;
+      transition:
+        opacity var(--dur-med) var(--ease-out-expo),
+        transform var(--dur-med) var(--ease-out-expo),
+        visibility 0s linear var(--dur-med);
+    }
+
+    .screen.is-active {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+      visibility: visible;
+      pointer-events: auto;
+      z-index: 2;
+      transition:
+        opacity var(--dur-med) var(--ease-out-expo),
+        transform var(--dur-med) var(--ease-out-expo),
+        visibility 0s linear 0s;
+    }
+
+    .screen.is-exit-back {
+      opacity: 0;
+      transform: translate3d(28px, 0, 0);
+      z-index: 1;
+    }
+
+    .screen.is-exit-forward {
+      opacity: 0;
+      transform: translate3d(-24px, 0, 0);
+      z-index: 1;
+    }
+
+    .screen-earnings { background-color: #f5f5f5; }
+    .screen-withdraw, .screen-status { background-color: #ffffff; }
+
+    .screen-header {
+      height: 48px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      background-color: inherit;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      color: #000000;
+      transition: background-color var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-spring);
+    }
+
+    .icon-btn:active {
+      background-color: rgba(0, 0, 0, 0.08);
+      transform: scale(0.92);
+    }
+
+    .header-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #000000;
+      letter-spacing: -0.01em;
+    }
+
+    .scroll-body {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .scroll-body::-webkit-scrollbar { display: none; }
+
+    .bank-logo-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      background-color: #ffffff;
+      border: 1px solid #e2e6ea;
+      flex-shrink: 0;
+      overflow: hidden;
+      padding: 2px;
+    }
+
+    .bank-logo-badge img,
+    .bank-logo-badge svg {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .bca-mobile-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #1467cc 0%, #084db3 48%, #00338d 48.5%, #002875 100%);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 2px 6px rgba(0, 40, 117, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      flex-shrink: 0;
+      line-height: 1;
+      overflow: hidden;
+      padding: 0;
+    }
+
+    .bca-mobile-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .bca-mobile-icon.is-default {
+      padding: 0;
+      background: #ffffff;
+      border: none;
+      box-shadow: 0 2px 6px rgba(0, 40, 117, 0.25);
+    }
+
+    .bca-mobile-icon.is-default svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .earnings-body {
+      padding: 6px 16px 28px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .balance-card {
+      border-radius: 16px;
+      background: #0b0b0c;
+      color: #ffffff;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 8px 20px -8px rgba(11, 11, 12, 0.55);
+    }
+
+    .balance-tiktok-watermark {
+      position: absolute;
+      right: -26px;
+      bottom: -58px;
+      width: 156px;
+      height: 156px;
+      color: rgba(255, 255, 255, 0.065);
+      pointer-events: none;
+      z-index: 1;
+      transform: rotate(15deg);
+    }
+
+    .balance-label {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.78);
+      position: relative;
+      z-index: 2;
+    }
+
+    .balance-amount-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .balance-amount {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-tarik {
+      margin-top: 20px;
+      padding: 10px 36px;
+      border-radius: 8px;
+      background-color: #fe2c55;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      position: relative;
+      z-index: 2;
+      transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) var(--ease-standard);
+    }
+
+    .btn-tarik:active {
+      background-color: #d92145;
+      transform: scale(0.95);
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .quick-card {
+      background-color: #ffffff;
+      border-radius: 12px;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform var(--dur-fast) var(--ease-spring);
+    }
+
+    .quick-card:active { transform: scale(0.97); }
+
+    .quick-card-text {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #161823;
+      text-align: center;
+    }
+
+    .white-card {
+      background-color: #ffffff;
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .card-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .card-title { font-size: 15.5px; font-weight: 700; color: #161823; }
+    .card-subtitle { font-size: 11.5px; color: #73747b; margin-top: 2px; }
+
+    .link-muted {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 12px;
+      color: #73747b;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    .pill-row {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .pill-row::-webkit-scrollbar { display: none; }
+
+    .pill { padding: 6px 12px; border-radius: 8px; font-size: 12px; white-space: nowrap; }
+    .pill-active { background-color: #e8e8e8; color: #161823; font-weight: 600; }
+    .pill-inactive { color: #5c5d63; font-weight: 500; }
+
+    .chart-row {
+      margin-top: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .donut-wrap {
+      position: relative;
+      width: 124px;
+      height: 124px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0 8px;
+    }
+
+    .donut-val { font-size: 13px; font-weight: 700; color: #161823; font-variant-numeric: tabular-nums; }
+    .donut-label { font-size: 10px; color: #73747b; margin-top: 2px; }
+
+    .legend-row {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      gap: 6px;
+    }
+
+    .legend-left { display: flex; align-items: center; gap: 6px; color: #5c5d63; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 999px; background-color: #2563eb; flex-shrink: 0; }
+    .legend-val { font-weight: 700; color: #161823; font-variant-numeric: tabular-nums; }
+
+    .promo-icon-circle {
+      width: 46px;
+      height: 46px;
+      border-radius: 999px;
+      background-color: #fe2c55;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .promo-content { flex: 1; min-width: 0; }
+    .promo-title { font-size: 13.5px; font-weight: 600; color: #161823; }
+    .promo-desc { font-size: 12px; color: #73747b; margin-top: 2px; line-height: 1.35; }
+    .tag-row { margin-top: 8px; display: flex; gap: 6px; }
+    .tag { padding: 3px 8px; border-radius: 4px; background-color: #f1f1f2; color: #161823; font-size: 10.5px; font-weight: 500; }
+
+    .promo-carousel {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+      margin-top: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .promo-carousel::-webkit-scrollbar { display: none; }
+
+    .promo-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      scroll-snap-align: start;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-right: 2px;
+    }
+
+    .promo-arrow { color: #8a8b91; flex-shrink: 0; margin-left: 2px; }
+
+    .promo-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    .promo-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background-color: #d1d5db;
+      padding: 0;
+      transition: width var(--dur-med) var(--ease-out-expo), background-color var(--dur-fast) var(--ease-standard);
+    }
+    .promo-dot.active { width: 18px; background-color: #161823; }
+
+    .rating-card {
+      background-color: #ffffff;
+      border-radius: 16px;
+      padding: 20px 16px 22px 16px;
+      position: relative;
+      text-align: center;
+    }
+
+    .rating-close-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #9ca3af;
+    }
+    .rating-close-btn:active { background-color: rgba(0, 0, 0, 0.06); }
+
+    .rating-title { font-size: 16px; font-weight: 700; color: #161823; line-height: 1.3; padding: 0 18px; }
+
+    .rating-stars-row {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .star-btn {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #e5e7eb;
+      transition: color var(--dur-fast) var(--ease-standard), transform var(--dur-med) var(--ease-spring);
+    }
+    .star-btn.active { color: #fbbf24; transform: scale(1.12); }
+    .star-btn:active { transform: scale(0.86); }
+
+    .withdraw-body { padding: 12px 16px 24px 16px; }
+    .bank-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 4px 0; }
+    .bank-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+    .bank-name-line { font-size: 14.5px; font-weight: 600; color: #161823; line-height: 1.35; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .masked-stars { font-size: 15px; line-height: 1; letter-spacing: 0.02em; display: inline-block; transform: translateY(1px); }
+    .badge-default { display: inline-block; margin-top: 5px; padding: 2px 6px; border-radius: 4px; background-color: #e6f5ee; color: #009966; font-size: 11px; font-weight: 500; }
+    .bank-arrival { margin-top: 5px; font-size: 12.5px; color: #73747b; }
+
+    .jumlah-section { margin-top: 24px; }
+    .jumlah-label { display: block; font-size: 14.5px; font-weight: 600; color: #161823; margin-bottom: 8px; }
+    .jumlah-input-box { background-color: #f5f5f5; border-radius: 8px; padding: 13px 16px; display: flex; align-items: center; gap: 8px; }
+    .jumlah-prefix { font-size: 18px; font-weight: 500; color: #161823; }
+    .jumlah-input { width: 100%; background: transparent; outline: none; font-size: 26px; font-weight: 700; color: #9ca3af; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .jumlah-input.has-value { color: #161823; }
+    .btn-clear-amount { width: 20px; height: 20px; border-radius: 50%; background-color: #9ca3af; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) var(--ease-standard); }
+    .btn-clear-amount:active { background-color: #6b7280; transform: scale(0.88); }
+
+    .error-text { margin-top: 8px; font-size: 12.5px; color: #dc2626; font-weight: 500; max-height: 0; opacity: 0; overflow: hidden; transition: all var(--dur-med) var(--ease-out-expo); }
+    .error-text.is-visible { max-height: 64px; opacity: 1; }
+
+    .saldo-hint-row { margin-top: 12px; display: flex; align-items: center; gap: 5px; font-size: 13px; color: #73747b; }
+    .btn-tarik-semua { margin-top: 10px; font-size: 13.5px; font-weight: 600; color: #009966; padding: 6px 4px 6px 0; }
+
+    .skeleton-box { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+    .skeleton-bar { height: 18px; width: 100%; border-radius: 4px; background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 50%, #e5e7eb 75%); background-size: 200% 100%; animation: shimmer 0.9s ease-in-out infinite; }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    .breakdown-box { margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(0, 0, 0, 0.08); display: flex; flex-direction: column; gap: 14px; max-height: 0; opacity: 0; overflow: hidden; transition: all var(--dur-slow) var(--ease-out-expo); }
+    .breakdown-box.is-visible { max-height: 160px; opacity: 1; }
+    .breakdown-row { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; gap: 10px; }
+    .breakdown-label { display: flex; align-items: center; gap: 5px; color: #5c5d63; }
+    .breakdown-value { font-weight: 600; color: #161823; font-variant-numeric: tabular-nums; }
+
+    .withdraw-footer { padding: 8px 16px calc(20px + env(safe-area-inset-bottom, 0px)) 16px; background-color: #ffffff; flex-shrink: 0; }
+    .btn-kirim { width: 100%; padding: 14px; border-radius: 8px; background-color: #009966; color: #ffffff; font-size: 15px; font-weight: 600; transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) var(--ease-standard); }
+    .btn-kirim:active { background-color: #007d53; transform: scale(0.98); }
+
+    .status-body { flex: 1; padding: 28px 20px 24px 20px; display: flex; flex-direction: column; align-items: center; }
+    .status-icon-wrap { width: 56px; height: 56px; border-radius: 999px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; transition: all var(--dur-med) var(--ease-spring); }
+    .status-icon-wrap.is-morphing { transform: scale(0.76) rotate(-14deg); }
+    .status-icon-pending { background-color: #e0f2fe; color: #0284c7; }
+    .status-icon-success { background-color: #16a34a; color: #ffffff; }
+    .status-heading { font-size: 22px; font-weight: 700; color: #161823; text-align: center; }
+    .status-sub { margin-top: 6px; font-size: 13.5px; color: #5c5d63; text-align: center; }
+    .status-bank-line { margin-top: 14px; display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #161823; flex-wrap: wrap; justify-content: center; }
+    .receipt-card { width: 100%; margin-top: 22px; background-color: #f4f4f5; border-radius: 14px; padding: 18px 16px; display: flex; flex-direction: column; gap: 16px; }
+    .receipt-row { display: flex; align-items: center; justify-content: space-between; font-size: 14px; gap: 12px; }
+    .receipt-key { color: #73747b; font-weight: 400; }
+    .receipt-val { font-weight: 500; color: #161823; font-variant-numeric: tabular-nums; text-align: right; }
+    .status-footer { padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px)) 16px; background-color: #ffffff; }
+    .btn-kembali-status { width: 100%; padding: 14px; border-radius: 999px; background-color: #16a34a; color: #ffffff; font-size: 16px; font-weight: 600; transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) var(--ease-standard); }
+    .btn-kembali-status:active { background-color: #15803d; transform: scale(0.98); }
+
+    .loading-overlay { position: absolute; inset: 0; z-index: 65; background-color: rgba(0, 0, 0, 0.25); display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--dur-med) var(--ease-standard); }
+    .loading-overlay.is-visible { opacity: 1; visibility: visible; pointer-events: auto; }
+    .loading-box { background-color: rgba(17, 24, 39, 0.92); color: #ffffff; padding: 16px 24px; border-radius: 12px; font-size: 13.5px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 10px; transform: scale(0.92); transition: transform var(--dur-med) var(--ease-spring); }
+    .loading-overlay.is-visible .loading-box { transform: scale(1); }
+    .spinner-dots { display: flex; gap: 6px; }
+    .spinner-dots span { width: 8px; height: 8px; border-radius: 999px; background: #fe2c55; animation: bounce 0.8s infinite alternate; }
+    .spinner-dots span:nth-child(2) { background: #25f4ee; animation-delay: 0.25s; }
+    @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+
+    .push-banner { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; z-index: 70; background-color: rgba(255, 255, 255, 0.98); border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 20px; padding: 12px 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18); display: flex; align-items: flex-start; gap: 12px; cursor: pointer; opacity: 0; transform: translate3d(0, -125%, 0); visibility: hidden; pointer-events: none; transition: transform var(--dur-slow) var(--ease-out-expo), opacity var(--dur-med) var(--ease-standard); }
+    .push-banner.is-visible { opacity: 1; transform: translate3d(0, 0, 0); visibility: visible; pointer-events: auto; }
+    .push-title-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: #161823; }
+    .push-time { font-size: 12px; color: #73747b; font-weight: 500; }
+    .push-body { font-size: 12.5px; color: #27272a; margin-top: 2px; line-height: 1.32; }
+
+    .phone-toast { position: absolute; top: calc(56px + env(safe-area-inset-top, 0px)); left: 50%; z-index: 60; background-color: rgba(0, 0, 0, 0.86); color: #ffffff; font-size: 12px; font-weight: 500; padding: 8px 16px; border-radius: 999px; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate3d(-50%, -10px, 0) scale(0.96); transition: all var(--dur-med) var(--ease-out-expo); }
+    .phone-toast.is-visible { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    .editor-bottom-section { width: 100%; background-color: #0f172a; color: #f8fafc; border-top: 1px solid #1e293b; padding: 24px 16px 40px 16px; }
+    .editor-inner { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .editor-title { font-size: 17px; font-weight: 700; color: #ffffff; }
+    .editor-subtitle { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .tab-switcher { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px; background-color: #020617; border: 1px solid #1e293b; border-radius: 12px; }
+    .tab-btn { padding: 9px 8px; border-radius: 8px; font-size: 12px; font-weight: 600; color: #94a3b8; transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard); }
+    .tab-btn.active { background-color: #059669; color: #ffffff; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+    .field-label { display: block; font-size: 12px; font-weight: 500; color: #cbd5e1; margin-bottom: 5px; }
+    .field-input, .field-select { width: 100%; background-color: #020617; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px; font-size: 14px; color: #ffffff; outline: none; }
+    .fee-hint { font-size: 11.5px; color: #94a3b8; margin-top: 5px; }
+    .fee-amber { color: #fbbf24; font-weight: 600; }
+    .fee-green { color: #34d399; font-weight: 600; }
+    .editor-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+    .btn-action-primary { flex: 1; min-width: 200px; padding: 12px; border-radius: 10px; background-color: #059669; color: #ffffff; font-size: 13.5px; font-weight: 600; }
+    .btn-action-secondary { flex: 1; min-width: 200px; padding: 12px; border-radius: 10px; background-color: rgba(37, 99, 235, 0.22); border: 1px solid rgba(59, 130, 246, 0.45); color: #93c5fd; font-size: 13.5px; font-weight: 600; }
+    .logo-upload-section { border-top: 1px solid #1e293b; padding-top: 14px; margin-top: 4px; }
+    .logo-upload-heading { font-size: 13.5px; font-weight: 700; color: #f8fafc; margin-bottom: 10px; }
+    .logo-upload-card { background-color: #020617; border: 1px solid #334155; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .logo-upload-top { display: flex; align-items: center; gap: 12px; }
+    .logo-preview-thumb { width: 48px; height: 48px; border-radius: 10px; background-color: #ffffff; border: 1px solid #475569; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; padding: 2px; }
+    .logo-preview-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .logo-upload-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-upload-gallery { display: inline-flex; align-items: center; justify-content: center; padding: 8px 12px; border-radius: 8px; background-color: #059669; color: #ffffff; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .btn-reset-logo { padding: 8px 12px; border-radius: 8px; background-color: #1e293b; border: 1px solid #475569; color: #e2e8f0; font-size: 12.5px; font-weight: 600; }
+    .sr-only-file { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  </style>
+</head>
+<body>
+  <div id="workspace" class="workspace">
+    <main class="preview-stage">
+      <div class="phone-frame">
+        <!-- BCA mobile push banner -->
+        <div id="pushBanner" class="push-banner hidden" role="button" tabindex="0" aria-label="Tutup notifikasi">
+          <div id="uiPushIconWrap" class="bca-mobile-icon is-default" aria-hidden="true">
+            <img id="uiPushIconImg" class="hidden" alt="Logo Notifikasi Bank" />
+            <div id="uiPushIconDefault" style="width:100%;height:100%;">
+              <svg width="42" height="42" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="bcaNotifTop" x1="0" y1="0" x2="0" y2="55" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#1467cc"/>
+                    <stop offset="100%" stop-color="#084db3"/>
+                  </linearGradient>
+                  <linearGradient id="bcaNotifBot" x1="0" y1="45" x2="0" y2="100" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#00338d"/>
+                    <stop offset="100%" stop-color="#002875"/>
+                  </linearGradient>
+                  <clipPath id="bcaNotifClip">
+                    <rect x="4" y="4" width="92" height="92" rx="22"/>
+                  </clipPath>
+                </defs>
+                <rect x="2" y="2" width="96" height="96" rx="24" fill="#ffffff" stroke="rgba(255,255,255,0.85)" stroke-width="2"/>
+                <g clip-path="url(#bcaNotifClip)">
+                  <rect x="0" y="0" width="100" height="100" fill="url(#bcaNotifTop)"/>
+                  <path d="M0 44 C30 54 70 54 100 44 L100 100 L0 100 Z" fill="url(#bcaNotifBot)"/>
+                  <text x="50" y="50" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif" font-size="34" font-weight="900" font-style="italic" fill="#ffffff" letter-spacing="-1.5">BCA</text>
+                  <text x="50" y="77" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif" font-size="22" font-weight="300" font-style="italic" fill="#ffffff" letter-spacing="0.2">mobile</text>
+                </g>
+                <rect x="4" y="4" width="92" height="92" rx="22" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="2"/>
+              </svg>
+            </div>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div class="push-title-row">
+              <span>BCA mobile</span>
+              <span class="push-time">sekarang</span>
+            </div>
+            <p id="pushBannerText" class="push-body">Financial Diary: Pemasukan sebesar IDR 19.840,00 dari TOKO***IA *T di kategori Transf...</p>
+          </div>
+        </div>
+
+        <!-- Loading overlay -->
+        <div id="loadingOverlay" class="loading-overlay hidden">
+          <div class="loading-box">
+            <div class="spinner-dots"><span></span><span></span></div>
+            <span>Memuat...</span>
+          </div>
+        </div>
+
+        <!-- SCREEN 1: PENGHASILAN -->
+        <div id="screenEarnings" class="screen screen-earnings is-active">
+          <header class="screen-header">
+            <button type="button" class="icon-btn" aria-label="Kembali">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h1 class="header-title">Penghasilan</h1>
+            <button type="button" class="icon-btn" aria-label="Kartu">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2"/>
+                <path d="M2 10h20"/>
+              </svg>
+            </button>
+          </header>
+
+          <div class="scroll-body">
+            <div class="earnings-body">
+              <div class="balance-card">
+                <svg class="balance-tiktok-watermark" viewBox="0 0 200 200" fill="currentColor" aria-hidden="true">
+                  <path d="M132 16c6 18 19 31 38 35v28c-14 0-27-5-38-13v58c0 35-28 63-63 63-35 0-63-28-63-63 0-36 30-65 66-63v29c-20-2-37 14-37 34 0 19 15 34 34 34 20 0 35-15 35-35V16h26z"/>
+                </svg>
+                <p class="balance-label">Saldo tersedia</p>
+                <div class="balance-amount-row">
+                  <span id="uiBalanceMain" class="balance-amount">Rp48.986.889</span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 5l7 7-7 7" />
+                  </svg>
+                </div>
+                <button id="btnTarik" type="button" class="btn-tarik">Tarik</button>
+              </div>
+
+              <div class="quick-grid">
+                <div class="quick-card">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#161823" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+                  </svg>
+                  <span class="quick-card-text">Pesanan afiliasi</span>
+                </div>
+                <div class="quick-card">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#161823" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 11v5m0-8h.01"/>
+                  </svg>
+                  <span class="quick-card-text">Aturan komisi afiliasi</span>
+                </div>
+              </div>
+
+              <div class="white-card">
+                <div class="card-top-row">
+                  <div>
+                    <div class="card-title-group">
+                      <h2 class="card-title">Analitik penghasilan</h2>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#73747b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M9.6 9.3a2.4 2.4 0 014.4 1.2c0 1.4-2 1.8-2 3.1m0 3h.01"/>
+                      </svg>
+                    </div>
+                    <p class="card-subtitle">Penghasilan aktual Anda dalam 7 hari terakhir</p>
+                  </div>
+                  <span class="link-muted">
+                    Lihat semua
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M9 5l7 7-7 7"/>
+                    </svg>
+                  </span>
+                </div>
+
+                <div class="pill-row">
+                  <span class="pill pill-active">Rangkuman penghasilan</span>
+                  <span class="pill pill-inactive">Komisi</span>
+                  <span class="pill pill-inactive">Peringkat</span>
+                </div>
+
+                <div class="chart-row">
+                  <div class="donut-wrap">
+                    <svg width="124" height="124" viewBox="0 0 100 100" style="transform:rotate(-90deg);">
+                      <circle cx="50" cy="50" r="40" fill="none" stroke="#e5e7eb" stroke-width="11"/>
+                      <circle cx="50" cy="50" r="40" fill="none" stroke="#2563eb" stroke-width="11" stroke-dasharray="251.2" stroke-dashoffset="0"/>
+                    </svg>
+                    <div class="donut-center">
+                      <span id="uiTotalEarningsCircle" class="donut-val">Rp9.866.455</span>
+                      <span class="donut-label">Total penghasilan</span>
+                    </div>
+                  </div>
+
+                  <div class="legend-row">
+                    <div class="legend-left">
+                      <span class="legend-dot"></span>
+                      <span>Komisi standar</span>
+                    </div>
+                    <span id="uiTotalEarningsLegend" class="legend-val">Rp9.866.455</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="white-card">
+                <h2 class="card-title">Tingkatkan penghasilan Anda</h2>
+                <div id="promoCarousel" class="promo-carousel" aria-label="Slide promosi">
+                  <div class="promo-slide">
+                    <div class="promo-icon-circle">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <rect x="6" y="5" width="14" height="10" rx="2" stroke="#ffffff" stroke-width="1.8" opacity="0.85"/>
+                        <rect x="3.5" y="8" width="14.5" height="11" rx="2" fill="#ffffff"/>
+                        <circle cx="10.75" cy="13.5" r="2.2" fill="#fe2c55"/>
+                      </svg>
+                    </div>
+                    <div class="promo-content">
+                      <p class="promo-title">Tawaran eksklusif untuk kreator...</p>
+                      <p class="promo-desc">Akses manfaat Promosi eksklusif untuk kreator TikTok. Perkuat...</p>
+                      <div class="tag-row"><span class="tag">Klaim sekarang</span></div>
+                    </div>
+                    <svg class="promo-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+                  </div>
+                  <div class="promo-slide">
+                    <div class="promo-icon-circle">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff">
+                        <path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67z"/>
+                      </svg>
+                    </div>
+                    <div class="promo-content">
+                      <p class="promo-title">Promosikan untuk meningkatkan...</p>
+                      <p class="promo-desc">Lebih dari 5 juta kreator afiliasi telah memperoleh komisi ekstra...</p>
+                      <div class="tag-row"><span class="tag">Pilihan populer</span><span class="tag">Disarankan</span></div>
+                    </div>
+                    <svg class="promo-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+                  </div>
+                </div>
+                <div class="promo-dots" role="tablist" aria-label="Indikator slide">
+                  <button type="button" class="promo-dot active" data-slide="0" aria-label="Slide 1"></button>
+                  <button type="button" class="promo-dot" data-slide="1" aria-label="Slide 2"></button>
+                </div>
+              </div>
+
+              <div id="ratingCard" class="rating-card">
+                <button id="btnCloseRating" type="button" class="rating-close-btn" aria-label="Tutup penilaian">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+                <p class="rating-title">Seberapa puas Anda dengan halaman ini?</p>
+                <div class="rating-stars-row" role="group" aria-label="Rating bintang">
+                  <button type="button" class="star-btn" data-star="1" aria-label="1 bintang"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2l2.95 6.08 6.7.95-4.86 4.7 1.16 6.67L12 17.45 6.05 20.6l1.16-6.67-4.86-4.7 6.7-.95L12 2.2z"/></svg></button>
+                  <button type="button" class="star-btn" data-star="2" aria-label="2 bintang"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2l2.95 6.08 6.7.95-4.86 4.7 1.16 6.67L12 17.45 6.05 20.6l1.16-6.67-4.86-4.7 6.7-.95L12 2.2z"/></svg></button>
+                  <button type="button" class="star-btn" data-star="3" aria-label="3 bintang"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2l2.95 6.08 6.7.95-4.86 4.7 1.16 6.67L12 17.45 6.05 20.6l1.16-6.67-4.86-4.7 6.7-.95L12 2.2z"/></svg></button>
+                  <button type="button" class="star-btn" data-star="4" aria-label="4 bintang"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2l2.95 6.08 6.7.95-4.86 4.7 1.16 6.67L12 17.45 6.05 20.6l1.16-6.67-4.86-4.7 6.7-.95L12 2.2z"/></svg></button>
+                  <button type="button" class="star-btn" data-star="5" aria-label="5 bintang"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2l2.95 6.08 6.7.95-4.86 4.7 1.16 6.67L12 17.45 6.05 20.6l1.16-6.67-4.86-4.7 6.7-.95L12 2.2z"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SCREEN 2: PENARIKAN -->
+        <div id="screenWithdraw" class="screen screen-withdraw hidden">
+          <header class="screen-header">
+            <button id="btnBackToEarnings" type="button" class="icon-btn" aria-label="Kembali">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 19l-7-7 7-7" /></svg>
+            </button>
+            <h1 class="header-title">Penarikan</h1>
+            <button type="button" class="icon-btn" aria-label="Bantuan">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.4 2.4 0 014.4 1.2c0 1.4-2 1.8-2 3.1m0 3h.01"/></svg>
+            </button>
+          </header>
+          <div class="scroll-body">
+            <div class="withdraw-body">
+              <div class="bank-row">
+                <div class="bank-left">
+                  <div class="bank-logo-badge" aria-hidden="true" style="margin-top:1px;">
+                    <img id="uiBankLogoWithdraw" class="hidden" alt="Logo Bank" />
+                    <svg id="uiBankLogoWithdrawDefault" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3.5L3 8.5V10H21V8.5L12 3.5Z" fill="#00479b"/><path d="M5.5 11.5V17.5M10 11.5V17.5M14 11.5V17.5M18.5 11.5V17.5" stroke="#00479b" stroke-width="1.8" stroke-linecap="round"/><rect x="3" y="19" width="18" height="2" rx="1" fill="#00479b"/></svg>
+                  </div>
+                  <div>
+                    <div id="uiBankDisplay" class="bank-name-line"><span>Bank Central Asia</span><span class="masked-stars">********</span><span>7611</span></div>
+                    <span class="badge-default">Default</span>
+                    <p id="uiArrivalText" class="bank-arrival">Dana akan tiba dalam 5 hari kerja</p>
+                  </div>
+                </div>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#73747b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-top:6px;"><path d="M9 5l7 7-7 7" /></svg>
+              </div>
+              <div class="jumlah-section">
+                <label for="uiWithdrawInput" class="jumlah-label">Jumlah</label>
+                <div class="jumlah-input-box">
+                  <span class="jumlah-prefix">Rp</span>
+                  <input id="uiWithdrawInput" type="text" inputmode="numeric" value="0" class="jumlah-input" />
+                  <button id="btnClearAmount" type="button" class="btn-clear-amount hidden" aria-label="Hapus jumlah"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+                </div>
+                <p id="uiAmountError" class="error-text">Jumlahnya terlalu kecil untuk metode pembayaran ini. Masukkan jumlah yang lebih besar.</p>
+                <div class="saldo-hint-row">
+                  <span id="uiSaldoHint">Saldo: Rp48.986.889</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8b91" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
+                </div>
+                <button id="btnTarikSemua" type="button" class="btn-tarik-semua">Tarik semua</button>
+              </div>
+              <div id="uiSkeletonBox" class="skeleton-box hidden"><div class="skeleton-bar"></div><div class="skeleton-bar"></div></div>
+              <div id="uiBreakdownBox" class="breakdown-box">
+                <div class="breakdown-row">
+                  <div class="breakdown-label">
+                    <span>Biaya layanan</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8b91" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
+                  </div>
+                  <span id="uiBiayaLayanan" class="breakdown-value">Rp160</span>
+                </div>
+                <div class="breakdown-row"><span class="breakdown-label">Perkiraan jumlah penerimaan</span><span id="uiPenerimaan" class="breakdown-value">Rp19.840</span></div>
+              </div>
+            </div>
+          </div>
+          <footer class="withdraw-footer"><button id="btnKirim" type="button" class="btn-kirim">Kirim</button></footer>
+        </div>
+
+        <!-- SCREEN 3: DETAIL PENARIKAN -->
+        <div id="screenStatus" class="screen screen-status hidden">
+          <header class="screen-header"><div style="width:38px;"></div><h1 class="header-title">Detail Penarikan</h1><div style="width:38px;"></div></header>
+          <div class="status-body">
+            <div id="statusIconWrap" class="status-icon-wrap status-icon-pending">
+              <svg id="statusIconPending" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <svg id="statusIconSuccess" class="hidden" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+            </div>
+            <h2 id="uiStatusTitle" class="status-heading">Sedang diproses</h2>
+            <p id="uiStatusSubtitle" class="status-sub">Dana akan tiba dalam 5 hari kerja</p>
+            <div class="status-bank-line">
+              <div class="bank-logo-badge" aria-hidden="true">
+                <img id="uiBankLogoStatus" class="hidden" alt="Logo Bank" />
+                <svg id="uiBankLogoStatusDefault" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3.5L3 8.5V10H21V8.5L12 3.5Z" fill="#00479b"/><path d="M5.5 11.5V17.5M10 11.5V17.5M14 11.5V17.5M18.5 11.5V17.5" stroke="#00479b" stroke-width="1.8" stroke-linecap="round"/><rect x="3" y="19" width="18" height="2" rx="1" fill="#00479b"/></svg>
+              </div>
+              <span id="uiStatusBankText">Bank Central Asia (BCA) ********7611</span>
+            </div>
+            <div class="receipt-card">
+              <div class="receipt-row"><span class="receipt-key">Jumlah penarikan uang</span><span id="uiReceiptAmount" class="receipt-val">Rp20.000</span></div>
+              <div class="receipt-row"><span class="receipt-key">Biaya layanan</span><span id="uiReceiptFee" class="receipt-val">Rp160</span></div>
+              <div class="receipt-row"><span class="receipt-key">Perkiraan jumlah penerimaan</span><span id="uiReceiptReceived" class="receipt-val">Rp19.840</span></div>
+              <div class="receipt-row"><span class="receipt-key">ID pesanan</span><span id="uiReceiptOrderId" class="receipt-val" style="font-size:13px;">3874777939865470832</span></div>
+            </div>
+          </div>
+          <footer class="status-footer"><button id="btnKembaliStatus" type="button" class="btn-kembali-status">Kembali</button></footer>
+        </div>
+
+        <div id="phoneToast" class="phone-toast hidden"></div>
+      </div>
+    </main>
+
+    <!-- BOTTOM REAL-TIME EDITOR -->
+    <section id="editorSection" class="editor-bottom-section">
+      <div class="editor-inner">
+        <div>
+          <h2 class="editor-title">Editor Real-Time</h2>
+          <p class="editor-subtitle">Ubah data penghasilan, halaman penarikan, dan status penarikan secara langsung</p>
+        </div>
+        <div class="tab-switcher">
+          <button id="tabEarnings" type="button" class="tab-btn active">Layar Penghasilan</button>
+          <button id="tabWithdraw" type="button" class="tab-btn">Layar Penarikan</button>
+          <button id="tabStatus" type="button" class="tab-btn">Layar Status</button>
+        </div>
+        <div class="form-grid">
+          <div><label class="field-label" for="inputSaldo">Saldo Tersedia (Rp)</label><input id="inputSaldo" class="field-input" type="number" value="48986889" /></div>
+          <div><label class="field-label" for="inputTotalEarnings">Total Penghasilan 7 Hari (Rp)</label><input id="inputTotalEarnings" class="field-input" type="number" value="9866455" /></div>
+          <div><label class="field-label" for="inputWithdraw">Nominal Penarikan (Rp)</label><input id="inputWithdraw" class="field-input" type="number" value="0" /></div>
+          <div><label class="field-label" for="inputFeeAmount">Biaya Layanan (Rp)</label><input id="inputFeeAmount" class="field-input" type="number" min="0" value="160" readonly /><p class="fee-hint">Biaya: <span id="editorPreviewFee" class="fee-amber">Rp160</span> · Diterima: <span id="editorPreviewReceived" class="fee-green">Rp19.840</span></p></div>
+          <div><label class="field-label" for="inputBankName">Nama Bank</label><input id="inputBankName" class="field-input" type="text" value="Bank Central Asia" /></div>
+          <div><label class="field-label" for="inputAccountNumber">Nomor Rekening</label><input id="inputAccountNumber" class="field-input" type="text" value="********7611" /></div>
+          <div><label class="field-label" for="inputArrival">Estimasi Kedatangan</label><input id="inputArrival" class="field-input" type="text" value="Dana akan tiba dalam 5 hari kerja" /></div>
+          <div><label class="field-label" for="inputOrderId">ID Pesanan</label><input id="inputOrderId" class="field-input" type="text" value="3874777939865470832" /></div>
+          <div><label class="field-label" for="inputStatusMode">Status Halaman Penarikan</label><select id="inputStatusMode" class="field-select"><option value="pending">Sedang diproses</option><option value="success">Penarikan berhasil</option></select></div>
+          <div><label class="field-label" for="inputPushText">Teks Notifikasi BCA mobile</label><input id="inputPushText" class="field-input" type="text" value="Financial Diary: Pemasukan sebesar IDR 19.840,00 dari TOKO***IA *T di kategori Transf..." /></div>
+        </div>
+        <div class="logo-upload-section">
+          <h3 class="logo-upload-heading">Logo Bank (Upload dari Galeri)</h3>
+          <div class="form-grid">
+            <div class="logo-upload-card">
+              <div class="logo-upload-top">
+                <div class="logo-preview-thumb"><img id="thumbBankLogo" class="hidden" alt="Preview Logo Bank" /><svg id="thumbBankLogoDefault" width="32" height="32" viewBox="0 0 24 24" fill="none"><path d="M12 3.5L3 8.5V10H21V8.5L12 3.5Z" fill="#00479b"/><path d="M5.5 11.5V17.5M10 11.5V17.5M14 11.5V17.5M18.5 11.5V17.5" stroke="#00479b" stroke-width="1.8" stroke-linecap="round"/><rect x="3" y="19" width="18" height="2" rx="1" fill="#00479b"/></svg></div>
+                <div><div class="field-label" style="margin-bottom:2px;">Logo Bank</div><div style="font-size:11px;color:#94a3b8;">Tampil di Penarikan &amp; Detail</div></div>
+              </div>
+              <div class="logo-upload-actions"><label class="btn-upload-gallery" for="uploadBankLogo">Pilih dari Galeri</label><input id="uploadBankLogo" class="sr-only-file" type="file" accept="image/*" /><button id="btnResetBankLogo" type="button" class="btn-reset-logo">Reset Default</button></div>
+            </div>
+            <div class="logo-upload-card">
+              <div class="logo-upload-top">
+                <div class="logo-preview-thumb" style="background:#ffffff;border:1px solid #475569;padding:0;"><img id="thumbNotifLogo" class="hidden" alt="Preview Logo Notifikasi" /><div id="thumbNotifLogoDefault" style="width:100%;height:100%;"><svg width="48" height="48" viewBox="0 0 100 100" fill="none"><defs><linearGradient id="bcaThumbTop" x1="0" y1="0" x2="0" y2="55" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#1467cc"/><stop offset="100%" stop-color="#084db3"/></linearGradient><linearGradient id="bcaThumbBot" x1="0" y1="45" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#00338d"/><stop offset="100%" stop-color="#002875"/></linearGradient><clipPath id="bcaThumbClip"><rect x="4" y="4" width="92" height="92" rx="22"/></clipPath></defs><rect x="2" y="2" width="96" height="96" rx="24" fill="#ffffff" stroke="rgba(255,255,255,0.85)" stroke-width="2"/><g clip-path="url(#bcaThumbClip)"><rect x="0" y="0" width="100" height="100" fill="url(#bcaThumbTop)"/><path d="M0 44 C30 54 70 54 100 44 L100 100 L0 100 Z" fill="url(#bcaThumbBot)"/><text x="50" y="50" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif" font-size="34" font-weight="900" font-style="italic" fill="#ffffff" letter-spacing="-1.5">BCA</text><text x="50" y="77" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif" font-size="22" font-weight="300" font-style="italic" fill="#ffffff" letter-spacing="0.2">mobile</text></g><rect x="4" y="4" width="92" height="92" rx="22" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="2"/></svg></div></div>
+                <div><div class="field-label" style="margin-bottom:2px;">Logo Notifikasi Push</div><div style="font-size:11px;color:#94a3b8;">Tampil di banner notifikasi atas</div></div>
+              </div>
+              <div class="logo-upload-actions"><label class="btn-upload-gallery" for="uploadNotifLogo">Pilih dari Galeri</label><input id="uploadNotifLogo" class="sr-only-file" type="file" accept="image/*" /><button id="btnResetNotifLogo" type="button" class="btn-reset-logo">Reset Default</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="editor-actions">
+          <button id="btnQuickTarikSemua" type="button" class="btn-action-primary">Klik "Tarik semua" &amp; Lihat Layar</button>
+          <button id="btnTriggerPush" type="button" class="btn-action-secondary">Tampilkan Notifikasi BCA mobile</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Application state with initial balances and automatic 0.8% fee rate
+      const state = {
+        screen: 'earnings',
+        saldo: 48986889,
+        totalEarnings: 9866455,
+        withdrawAmount: 0,
+        feeRate: 0.008,
+        feeAmount: 160,
+        bankName: 'Bank Central Asia',
+        accountNumber: '********7611',
+        arrivalText: 'Dana akan tiba dalam 5 hari kerja',
+        orderId: '3874777939865470832',
+        statusMode: 'pending',
+        pushText: 'Financial Diary: Pemasukan sebesar IDR 19.840,00 dari TOKO***IA *T di kategori Transf...',
+        isLoadingBreakdown: false
+      };
+
+      let toastTimer = null;
+      let toastHideTimer = null;
+      let loadingTimer = null;
+      let pushTimer = null;
+      let statusTransitionTimer = null;
+      let screenExitTimer = null;
+      let lastStatusMode = state.statusMode;
+
+      const screenEarnings = document.getElementById('screenEarnings');
+      const screenWithdraw = document.getElementById('screenWithdraw');
+      const screenStatus = document.getElementById('screenStatus');
+      const screenMap = { earnings: screenEarnings, withdraw: screenWithdraw, status: screenStatus };
+      const screenOrder = { earnings: 0, withdraw: 1, status: 2 };
+
+      const tabEarnings = document.getElementById('tabEarnings');
+      const tabWithdraw = document.getElementById('tabWithdraw');
+      const tabStatus = document.getElementById('tabStatus');
+
+      const uiBalanceMain = document.getElementById('uiBalanceMain');
+      const uiTotalEarningsCircle = document.getElementById('uiTotalEarningsCircle');
+      const uiTotalEarningsLegend = document.getElementById('uiTotalEarningsLegend');
+      const uiBankDisplay = document.getElementById('uiBankDisplay');
+      const uiArrivalText = document.getElementById('uiArrivalText');
+      const uiWithdrawInput = document.getElementById('uiWithdrawInput');
+      const btnClearAmount = document.getElementById('btnClearAmount');
+      const promoCarousel = document.getElementById('promoCarousel');
+      const promoDots = Array.from(document.querySelectorAll('.promo-dot'));
+      const ratingCard = document.getElementById('ratingCard');
+      const btnCloseRating = document.getElementById('btnCloseRating');
+      const starButtons = Array.from(document.querySelectorAll('.star-btn'));
+      const uiAmountError = document.getElementById('uiAmountError');
+      const uiSaldoHint = document.getElementById('uiSaldoHint');
+      const uiSkeletonBox = document.getElementById('uiSkeletonBox');
+      const uiBreakdownBox = document.getElementById('uiBreakdownBox');
+      const uiBiayaLayanan = document.getElementById('uiBiayaLayanan');
+      const uiPenerimaan = document.getElementById('uiPenerimaan');
+
+      const statusIconWrap = document.getElementById('statusIconWrap');
+      const statusIconPending = document.getElementById('statusIconPending');
+      const statusIconSuccess = document.getElementById('statusIconSuccess');
+      const uiStatusTitle = document.getElementById('uiStatusTitle');
+      const uiStatusSubtitle = document.getElementById('uiStatusSubtitle');
+      const uiStatusBankText = document.getElementById('uiStatusBankText');
+      const uiReceiptAmount = document.getElementById('uiReceiptAmount');
+      const uiReceiptFee = document.getElementById('uiReceiptFee');
+      const uiReceiptReceived = document.getElementById('uiReceiptReceived');
+      const uiReceiptOrderId = document.getElementById('uiReceiptOrderId');
+
+      const uiBankLogoWithdraw = document.getElementById('uiBankLogoWithdraw');
+      const uiBankLogoWithdrawDefault = document.getElementById('uiBankLogoWithdrawDefault');
+      const uiBankLogoStatus = document.getElementById('uiBankLogoStatus');
+      const uiBankLogoStatusDefault = document.getElementById('uiBankLogoStatusDefault');
+      const thumbBankLogo = document.getElementById('thumbBankLogo');
+      const thumbBankLogoDefault = document.getElementById('thumbBankLogoDefault');
+
+      const uiPushIconWrap = document.getElementById('uiPushIconWrap');
+      const uiPushIconImg = document.getElementById('uiPushIconImg');
+      const uiPushIconDefault = document.getElementById('uiPushIconDefault');
+      const thumbNotifLogo = document.getElementById('thumbNotifLogo');
+      const thumbNotifLogoDefault = document.getElementById('thumbNotifLogoDefault');
+
+      const uploadBankLogo = document.getElementById('uploadBankLogo');
+      const btnResetBankLogo = document.getElementById('btnResetBankLogo');
+      const uploadNotifLogo = document.getElementById('uploadNotifLogo');
+      const btnResetNotifLogo = document.getElementById('btnResetNotifLogo');
+
+      const STORAGE_KEY_BANK = 'sim_custom_bank_logo';
+      const STORAGE_KEY_NOTIF = 'sim_custom_notif_logo';
+
+      const loadingOverlay = document.getElementById('loadingOverlay');
+      const pushBanner = document.getElementById('pushBanner');
+      const pushBannerText = document.getElementById('pushBannerText');
+      const phoneToast = document.getElementById('phoneToast');
+
+      const inputSaldo = document.getElementById('inputSaldo');
+      const inputTotalEarnings = document.getElementById('inputTotalEarnings');
+      const inputWithdraw = document.getElementById('inputWithdraw');
+      const inputFeeAmount = document.getElementById('inputFeeAmount');
+      const inputBankName = document.getElementById('inputBankName');
+      const inputAccountNumber = document.getElementById('inputAccountNumber');
+      const inputArrival = document.getElementById('inputArrival');
+      const inputOrderId = document.getElementById('inputOrderId');
+      const inputStatusMode = document.getElementById('inputStatusMode');
+      const inputPushText = document.getElementById('inputPushText');
+      const editorPreviewFee = document.getElementById('editorPreviewFee');
+      const editorPreviewReceived = document.getElementById('editorPreviewReceived');
+
+      function formatID(num) {
+        const n = Math.max(0, Math.round(Number(num) || 0));
+        return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      }
+
+      // Automatic 0.8% service fee calculation, rounded to nearest Rupiah
+      function computeFee(amount) {
+        return Math.max(0, Math.round((Number(amount) || 0) * state.feeRate));
+      }
+
+      function escapeHTML(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function goToScreen(target) {
+        if (target === state.screen && screenMap[target]?.classList.contains('is-active')) {
+          return;
+        }
+        const prev = state.screen;
+        const goingForward = (screenOrder[target] ?? 0) >= (screenOrder[prev] ?? 0);
+        state.screen = target;
+
+        clearTimeout(screenExitTimer);
+
+        Object.entries(screenMap).forEach(([key, el]) => {
+          if (!el) return;
+          el.classList.remove('is-exit-back', 'is-exit-forward');
+          if (key === target) {
+            el.classList.remove('hidden');
+            requestAnimationFrame(() => el.classList.add('is-active'));
+          } else if (key === prev) {
+            el.classList.remove('is-active');
+            el.classList.add(goingForward ? 'is-exit-forward' : 'is-exit-back');
+            screenExitTimer = setTimeout(() => {
+              el.classList.remove('is-exit-forward', 'is-exit-back');
+              el.classList.add('hidden');
+            }, 300);
+          } else {
+            el.classList.remove('is-active');
+            el.classList.add('hidden');
+          }
+        });
+
+        tabEarnings.classList.toggle('active', target === 'earnings');
+        tabWithdraw.classList.toggle('active', target === 'withdraw');
+        tabStatus.classList.toggle('active', target === 'status');
+        renderUI();
+      }
+
+      function showToast(msg) {
+        phoneToast.textContent = msg;
+        phoneToast.classList.remove('hidden');
+        requestAnimationFrame(() => phoneToast.classList.add('is-visible'));
+        clearTimeout(toastTimer);
+        clearTimeout(toastHideTimer);
+        toastTimer = setTimeout(() => {
+          phoneToast.classList.remove('is-visible');
+          toastHideTimer = setTimeout(() => phoneToast.classList.add('hidden'), 200);
+        }, 2000);
+      }
+
+      function applyBankLogo(dataUrl) {
+        const hasCustom = Boolean(dataUrl);
+        [uiBankLogoWithdraw, uiBankLogoStatus, thumbBankLogo].forEach((img) => {
+          if (!img) return;
+          if (hasCustom) {
+            img.src = dataUrl;
+            img.classList.remove('hidden');
+          } else {
+            img.removeAttribute('src');
+            img.classList.add('hidden');
+          }
+        });
+        [uiBankLogoWithdrawDefault, uiBankLogoStatusDefault, thumbBankLogoDefault].forEach((el) => {
+          if (!el) return;
+          el.classList.toggle('hidden', hasCustom);
+        });
+      }
+
+      function applyNotifLogo(dataUrl) {
+        const hasCustom = Boolean(dataUrl);
+        uiPushIconWrap.classList.toggle('is-default', !hasCustom);
+        [uiPushIconImg, thumbNotifLogo].forEach((img) => {
+          if (!img) return;
+          if (hasCustom) {
+            img.src = dataUrl;
+            img.classList.remove('hidden');
+          } else {
+            img.removeAttribute('src');
+            img.classList.add('hidden');
+          }
+        });
+        [uiPushIconDefault, thumbNotifLogoDefault].forEach((el) => {
+          if (!el) return;
+          el.classList.toggle('hidden', hasCustom);
+        });
+      }
+
+      function loadSavedLogos() {
+        try {
+          const savedBank = localStorage.getItem(STORAGE_KEY_BANK);
+          if (savedBank) applyBankLogo(savedBank);
+          const savedNotif = localStorage.getItem(STORAGE_KEY_NOTIF);
+          if (savedNotif) applyNotifLogo(savedNotif);
+        } catch (err) {
+          console.warn('Gagal membaca logo dari localStorage:', err);
+        }
+      }
+
+      function handleLogoUpload(inputEl, storageKey, applyFn, label) {
+        const file = inputEl.files && inputEl.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          applyFn(dataUrl);
+          try {
+            localStorage.setItem(storageKey, dataUrl);
+            showToast(label + ' diperbarui');
+          } catch (err) {
+            showToast(label + ' diterapkan (terlalu besar untuk disimpan)');
+          }
+        };
+        reader.readAsDataURL(file);
+        inputEl.value = '';
+      }
+
+      uploadBankLogo.addEventListener('change', () => {
+        handleLogoUpload(uploadBankLogo, STORAGE_KEY_BANK, applyBankLogo, 'Logo bank');
+      });
+
+      uploadNotifLogo.addEventListener('change', () => {
+        handleLogoUpload(uploadNotifLogo, STORAGE_KEY_NOTIF, applyNotifLogo, 'Logo notifikasi');
+      });
+
+      btnResetBankLogo.addEventListener('click', () => {
+        try { localStorage.removeItem(STORAGE_KEY_BANK); } catch (err) {}
+        applyBankLogo('');
+        showToast('Logo bank direset ke default');
+      });
+
+      btnResetNotifLogo.addEventListener('click', () => {
+        try { localStorage.removeItem(STORAGE_KEY_NOTIF); } catch (err) {}
+        applyNotifLogo('');
+        showToast('Logo notifikasi direset ke default');
+      });
+
+      function showPushBanner(customText) {
+        const amt = state.withdrawAmount > 0 ? state.withdrawAmount : 20000;
+        const fee = computeFee(amt);
+        const net = Math.max(0, amt - fee);
+        pushBannerText.textContent = customText || state.pushText.replace(/IDR [\d.]+,00/, 'IDR ' + formatID(net) + ',00');
+        pushBanner.classList.remove('hidden');
+        requestAnimationFrame(() => pushBanner.classList.add('is-visible'));
+        clearTimeout(pushTimer);
+        pushTimer = setTimeout(() => hidePushBanner(), 4500);
+      }
+
+      function hidePushBanner() {
+        pushBanner.classList.remove('is-visible');
+        clearTimeout(pushTimer);
+        pushTimer = setTimeout(() => pushBanner.classList.add('hidden'), 440);
+      }
+
+      pushBanner.addEventListener('click', hidePushBanner);
+
+      function renderUI() {
+        uiBalanceMain.textContent = 'Rp' + formatID(state.saldo);
+        uiTotalEarningsCircle.textContent = 'Rp' + formatID(state.totalEarnings);
+        uiTotalEarningsLegend.textContent = 'Rp' + formatID(state.totalEarnings);
+
+        const safeBank = escapeHTML(state.bankName || '');
+        const rawAccount = String(state.accountNumber || '');
+        const starMatch = rawAccount.match(/^(\*+)(.*)$/);
+        if (starMatch) {
+          uiBankDisplay.innerHTML =
+            '<span>' + safeBank + '</span>' +
+            '<span class="masked-stars">' + escapeHTML(starMatch[1]) + '</span>' +
+            '<span>' + escapeHTML(starMatch[2]) + '</span>';
+        } else {
+          uiBankDisplay.textContent = (state.bankName || '') + ' ' + rawAccount;
+        }
+
+        uiArrivalText.textContent = state.arrivalText;
+        uiSaldoHint.textContent = 'Saldo: Rp' + formatID(state.saldo);
+
+        if (document.activeElement !== uiWithdrawInput) {
+          uiWithdrawInput.value = state.withdrawAmount > 0 ? String(state.withdrawAmount) : '0';
+        }
+        uiWithdrawInput.classList.toggle('has-value', state.withdrawAmount > 0);
+        btnClearAmount.classList.toggle('hidden', state.withdrawAmount <= 0);
+
+        const isTooSmall = state.withdrawAmount > 0 && state.withdrawAmount < 10000;
+        requestAnimationFrame(() => uiAmountError.classList.toggle('is-visible', isTooSmall));
+
+        const activeAmount = state.withdrawAmount > 0 ? state.withdrawAmount : 20000;
+        const fee = computeFee(state.withdrawAmount);
+        const displayFee = computeFee(activeAmount);
+        state.feeAmount = fee;
+
+        const received = Math.max(0, state.withdrawAmount - fee);
+        const displayReceived = Math.max(0, activeAmount - displayFee);
+
+        inputFeeAmount.value = String(displayFee);
+        uiBiayaLayanan.textContent = 'Rp' + formatID(fee);
+        uiPenerimaan.textContent = 'Rp' + formatID(received);
+        editorPreviewFee.textContent = 'Rp' + formatID(displayFee);
+        editorPreviewReceived.textContent = 'Rp' + formatID(displayReceived);
+
+        const showBreakdown = !state.isLoadingBreakdown && state.withdrawAmount > 0 && !isTooSmall;
+        if (state.isLoadingBreakdown) {
+          uiSkeletonBox.classList.remove('hidden');
+          uiBreakdownBox.classList.remove('is-visible');
+        } else {
+          uiSkeletonBox.classList.add('hidden');
+          requestAnimationFrame(() => uiBreakdownBox.classList.toggle('is-visible', showBreakdown));
+        }
+
+        const isSuccess = state.statusMode === 'success';
+        if (lastStatusMode !== state.statusMode) {
+          lastStatusMode = state.statusMode;
+          statusIconWrap.classList.add('is-morphing');
+          setTimeout(() => statusIconWrap.classList.remove('is-morphing'), 190);
+        }
+        uiStatusTitle.textContent = isSuccess ? 'Penarikan berhasil' : 'Sedang diproses';
+        uiStatusSubtitle.textContent = isSuccess ? 'Danamu sekarang ada di' : state.arrivalText;
+        statusIconWrap.classList.toggle('status-icon-pending', !isSuccess);
+        statusIconWrap.classList.toggle('status-icon-success', isSuccess);
+        statusIconPending.classList.toggle('hidden', isSuccess);
+        statusIconSuccess.classList.toggle('hidden', !isSuccess);
+
+        uiStatusBankText.textContent = (state.bankName || 'Bank Central Asia') + ' (BCA) ' + rawAccount;
+        uiReceiptAmount.textContent = 'Rp' + formatID(activeAmount);
+        uiReceiptFee.textContent = 'Rp' + formatID(displayFee);
+        uiReceiptReceived.textContent = 'Rp' + formatID(displayReceived);
+        uiReceiptOrderId.textContent = state.orderId;
+      }
+
+      function syncFromEditor() {
+        state.saldo = Math.max(0, Number(inputSaldo.value) || 0);
+        state.totalEarnings = Math.max(0, Number(inputTotalEarnings.value) || 0);
+        state.bankName = inputBankName.value;
+        state.accountNumber = inputAccountNumber.value;
+        state.arrivalText = inputArrival.value;
+        state.orderId = inputOrderId.value;
+        state.statusMode = inputStatusMode.value;
+        state.pushText = inputPushText.value;
+        renderUI();
+      }
+
+      function handleTarikSemua() {
+        state.withdrawAmount = state.saldo;
+        inputWithdraw.value = state.saldo;
+        uiWithdrawInput.value = String(state.saldo);
+        clearTimeout(loadingTimer);
+        state.isLoadingBreakdown = true;
+        renderUI();
+        loadingTimer = setTimeout(() => {
+          state.isLoadingBreakdown = false;
+          renderUI();
+        }, 450);
+      }
+
+      document.getElementById('btnTarik').addEventListener('click', () => goToScreen('withdraw'));
+      document.getElementById('btnBackToEarnings').addEventListener('click', () => goToScreen('earnings'));
+      document.getElementById('btnTarikSemua').addEventListener('click', handleTarikSemua);
+
+      document.getElementById('btnKirim').addEventListener('click', () => {
+        if (state.withdrawAmount <= 0) {
+          showToast('Masukkan jumlah penarikan terlebih dahulu');
+          return;
+        }
+        if (state.withdrawAmount < 10000) {
+          requestAnimationFrame(() => uiAmountError.classList.add('is-visible'));
+          return;
+        }
+        loadingOverlay.classList.remove('hidden');
+        requestAnimationFrame(() => loadingOverlay.classList.add('is-visible'));
+        clearTimeout(statusTransitionTimer);
+        statusTransitionTimer = setTimeout(() => {
+          loadingOverlay.classList.remove('is-visible');
+          setTimeout(() => loadingOverlay.classList.add('hidden'), 260);
+          state.statusMode = 'pending';
+          inputStatusMode.value = 'pending';
+          goToScreen('status');
+
+          statusTransitionTimer = setTimeout(() => {
+            state.saldo = Math.max(0, state.saldo - state.withdrawAmount);
+            inputSaldo.value = state.saldo;
+            state.statusMode = 'success';
+            inputStatusMode.value = 'success';
+            renderUI();
+            showPushBanner();
+          }, 2200);
+        }, 800);
+      });
+
+      document.getElementById('btnKembaliStatus').addEventListener('click', () => goToScreen('earnings'));
+
+      tabEarnings.addEventListener('click', () => goToScreen('earnings'));
+      tabWithdraw.addEventListener('click', () => goToScreen('withdraw'));
+      tabStatus.addEventListener('click', () => goToScreen('status'));
+
+      document.getElementById('btnQuickTarikSemua').addEventListener('click', () => {
+        goToScreen('withdraw');
+        handleTarikSemua();
+        document.querySelector('.phone-frame').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      document.getElementById('btnTriggerPush').addEventListener('click', () => {
+        showPushBanner(state.pushText);
+        document.querySelector('.phone-frame').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      uiWithdrawInput.addEventListener('input', (e) => {
+        const cleaned = e.target.value.replace(/\D/g, '');
+        state.withdrawAmount = cleaned ? parseInt(cleaned, 10) : 0;
+        inputWithdraw.value = state.withdrawAmount;
+        state.isLoadingBreakdown = false;
+        renderUI();
+      });
+
+      [
+        inputSaldo, inputTotalEarnings, inputBankName,
+        inputAccountNumber, inputArrival, inputOrderId, inputStatusMode, inputPushText
+      ].forEach((el) => el.addEventListener('input', syncFromEditor));
+
+      inputStatusMode.addEventListener('change', syncFromEditor);
+
+      inputWithdraw.addEventListener('input', () => {
+        state.withdrawAmount = Math.max(0, Number(inputWithdraw.value) || 0);
+        state.isLoadingBreakdown = false;
+        renderUI();
+      });
+
+      btnClearAmount.addEventListener('click', () => {
+        state.withdrawAmount = 0;
+        inputWithdraw.value = 0;
+        uiWithdrawInput.value = '0';
+        state.isLoadingBreakdown = false;
+        renderUI();
+        uiWithdrawInput.focus();
+      });
+
+      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let promoDir = 1;
+      let promoPauseTimer = null;
+      let promoGlideFrame = null;
+      let promoResumeTimer = null;
+      let isPromoInteracting = false;
+
+      function getPromoSlideCount() {
+        return promoCarousel ? Math.max(1, promoCarousel.children.length) : 1;
+      }
+
+      function getCurrentPromoIndex() {
+        if (!promoCarousel) return 0;
+        const slideWidth = promoCarousel.clientWidth || 1;
+        return Math.max(0, Math.min(getPromoSlideCount() - 1, Math.round(promoCarousel.scrollLeft / slideWidth)));
+      }
+
+      function updateCarouselDots(forcedIdx) {
+        if (!promoCarousel) return;
+        const idx = typeof forcedIdx === 'number' ? forcedIdx : getCurrentPromoIndex();
+        promoDots.forEach((dot, i) => dot.classList.toggle('active', i === idx));
+      }
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function glideCarouselTo(targetIdx, duration = 550) {
+        if (!promoCarousel) return;
+        cancelAnimationFrame(promoGlideFrame);
+
+        const slideWidth = promoCarousel.clientWidth || 1;
+        const clampedIdx = Math.max(0, Math.min(getPromoSlideCount() - 1, targetIdx));
+        const startLeft = promoCarousel.scrollLeft;
+        const targetLeft = clampedIdx * slideWidth;
+
+        if (prefersReducedMotion || Math.abs(targetLeft - startLeft) < 1) {
+          promoCarousel.scrollLeft = targetLeft;
+          updateCarouselDots(clampedIdx);
+          return;
+        }
+
+        const startTime = performance.now();
+        const prevSnap = promoCarousel.style.scrollSnapType;
+        promoCarousel.style.scrollSnapType = 'none';
+
+        function step(now) {
+          const elapsed = now - startTime;
+          const progress = Math.min(1, elapsed / duration);
+          const eased = easeInOutCubic(progress);
+          promoCarousel.scrollLeft = startLeft + (targetLeft - startLeft) * eased;
+
+          const liveIdx = Math.round(promoCarousel.scrollLeft / slideWidth);
+          updateCarouselDots(liveIdx);
+
+          if (progress < 1 && !isPromoInteracting) {
+            promoGlideFrame = requestAnimationFrame(step);
+          } else {
+            promoCarousel.scrollLeft = targetLeft;
+            promoCarousel.style.scrollSnapType = prevSnap || 'x mandatory';
+            updateCarouselDots(clampedIdx);
+          }
+        }
+
+        promoGlideFrame = requestAnimationFrame(step);
+      }
+
+      function schedulePromoPingPong() {
+        clearTimeout(promoPauseTimer);
+        if (prefersReducedMotion || isPromoInteracting) return;
+
+        promoPauseTimer = setTimeout(() => {
+          if (isPromoInteracting || !promoCarousel) return;
+          const count = getPromoSlideCount();
+          if (count <= 1) return;
+
+          const current = getCurrentPromoIndex();
+          let next = current + promoDir;
+          if (next >= count) {
+            promoDir = -1;
+            next = count - 2;
+          } else if (next < 0) {
+            promoDir = 1;
+            next = 1;
+          }
+
+          glideCarouselTo(next, 550);
+          schedulePromoPingPong();
+        }, 2800);
+      }
+
+      function pausePromoInteraction() {
+        isPromoInteracting = true;
+        cancelAnimationFrame(promoGlideFrame);
+        clearTimeout(promoPauseTimer);
+        clearTimeout(promoResumeTimer);
+        if (promoCarousel) promoCarousel.style.scrollSnapType = 'x mandatory';
+      }
+
+      function resumePromoInteraction(delay = 2200) {
+        clearTimeout(promoResumeTimer);
+        promoResumeTimer = setTimeout(() => {
+          isPromoInteracting = false;
+          const count = getPromoSlideCount();
+          const current = getCurrentPromoIndex();
+          if (current >= count - 1) promoDir = -1;
+          else if (current <= 0) promoDir = 1;
+          schedulePromoPingPong();
+        }, delay);
+      }
+
+      if (promoCarousel) {
+        promoCarousel.addEventListener('scroll', () => updateCarouselDots(), { passive: true });
+        promoCarousel.addEventListener('pointerdown', pausePromoInteraction, { passive: true });
+        promoCarousel.addEventListener('touchstart', pausePromoInteraction, { passive: true });
+        window.addEventListener('pointerup', () => {
+          if (isPromoInteracting) resumePromoInteraction(2200);
+        }, { passive: true });
+        promoCarousel.addEventListener('touchend', () => resumePromoInteraction(2200), { passive: true });
+        promoCarousel.addEventListener('touchcancel', () => resumePromoInteraction(2200), { passive: true });
+
+        promoDots.forEach((dot) => {
+          dot.addEventListener('click', () => {
+            const idx = Number(dot.dataset.slide) || 0;
+            pausePromoInteraction();
+            promoDir = idx >= getPromoSlideCount() - 1 ? -1 : 1;
+            glideCarouselTo(idx, 550);
+            resumePromoInteraction(3000);
+          });
+        });
+
+        schedulePromoPingPong();
+      }
+
+      let selectedRating = 0;
+      starButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedRating = Number(btn.dataset.star) || 0;
+          starButtons.forEach((s, i) => {
+            setTimeout(() => s.classList.toggle('active', i < selectedRating), i * 35);
+          });
+          showToast('Terima kasih atas penilaian ' + selectedRating + ' bintang');
+        });
+      });
+
+      if (btnCloseRating && ratingCard) {
+        btnCloseRating.addEventListener('click', () => {
+          ratingCard.style.transition = 'opacity var(--dur-med) var(--ease-standard), transform var(--dur-med) var(--ease-out-expo)';
+          ratingCard.style.opacity = '0';
+          ratingCard.style.transform = 'translate3d(0, 8px, 0) scale(0.97)';
+          setTimeout(() => ratingCard.classList.add('hidden'), 260);
+        });
+      }
+
+      loadSavedLogos();
+      renderUI();
+    });
+  </script>
+</body>
+</html>
